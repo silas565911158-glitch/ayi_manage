@@ -21,9 +21,10 @@ function createHandler({
     try {
       if (!sdk) throw new BusinessError('CLOUD_UNAVAILABLE', '云开发环境不可用');
       const wxContext = sdk.getWXContext();
+      const envVersion = normalizeEnvVersion(wxContext.ENV_VERSION);
       const repository = repositoryFactory
-        ? repositoryFactory(sdk)
-        : new CloudDatabaseRepository(sdk.database());
+        ? repositoryFactory(sdk, envVersion)
+        : new CloudDatabaseRepository(sdk.database(), { envVersion });
       const data = await handleAction({
         action: event.action,
         payload: event.payload || {},
@@ -47,6 +48,10 @@ function createHandler({
       return { ok: false, code: 'CLOUD_FUNCTION_ERROR', message: '服务暂时不可用，请稍后重试' };
     }
   };
+}
+
+function normalizeEnvVersion(value) {
+  return value === 'develop' || value === 'trial' || value === 'release' ? value : 'release';
 }
 
 async function addTemporaryTransferProofUrls(data, sdk) {

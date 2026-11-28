@@ -12,8 +12,9 @@ const emptyDatabase = () => ({
 });
 
 class MemoryRepository {
-  constructor(initial) {
+  constructor(initial, { envVersion = 'release' } = {}) {
     this.storageType = 'local';
+    this.envVersion = envVersion;
     this.users = initial.users || [];
     this.contracts = initial.contracts || [];
     this.cycles = initial.cycles || [];
@@ -57,14 +58,21 @@ class MemoryRepository {
   findActiveContractByParticipant(openid) {
     return (
       this.contracts.find(
-        (contract) => contract.status === 'active' && (contract.employerOpenid === openid || contract.employeeOpenid === openid)
+        (contract) =>
+          contract.status === 'active' &&
+          (contract.employerOpenid === openid || contract.employeeOpenid === openid) &&
+          this.isVisibleInCurrentEnvironment(contract)
       ) || null
     );
   }
 
   listContractsForParticipant(openid) {
     return this.contracts
-      .filter((contract) => contract.employerOpenid === openid || contract.employeeOpenid === openid)
+      .filter(
+        (contract) =>
+          (contract.employerOpenid === openid || contract.employeeOpenid === openid) &&
+          this.isVisibleInCurrentEnvironment(contract)
+      )
       .sort((left, right) => {
         if (left.status === 'active') return -1;
         if (right.status === 'active') return 1;
@@ -73,7 +81,17 @@ class MemoryRepository {
   }
 
   findContractByInviteCode(inviteCode) {
-    return this.contracts.find((contract) => contract.inviteCode === inviteCode) || null;
+    return (
+      this.contracts.find(
+        (contract) => contract.inviteCode === inviteCode && this.isVisibleInCurrentEnvironment(contract)
+      ) || null
+    );
+  }
+
+  isVisibleInCurrentEnvironment(contract) {
+    if (!contract) return false;
+    if (this.envVersion !== 'release') return true;
+    return !contract.envVersion || contract.envVersion === 'release';
   }
 
   insertContract(contract) {

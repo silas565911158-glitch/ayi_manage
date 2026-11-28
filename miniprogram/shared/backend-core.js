@@ -15,7 +15,7 @@ const { BusinessError } = require('./errors');
 
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 const CHALLENGE_TTL_MS = 2 * 60 * 1000;
-const BACKEND_VERSION = '1.1.10';
+const BACKEND_VERSION = '1.1.11';
 
 async function handleAction({ action, payload = {}, openid, now = new Date(), repository }) {
   if (!openid) throw new BusinessError('UNAUTHENTICATED', '缺少用户身份');
@@ -145,6 +145,7 @@ async function createContract({ payload, openid, now, repository }) {
     radiusMeters: input.radiusMeters,
     inviteCode,
     inviteExpiresAt: new Date(now.getTime() + INVITE_TTL_MS).toISOString(),
+    envVersion: repository.envVersion || 'release',
     createdAt: now.toISOString()
   };
   const cycle = {
@@ -996,6 +997,7 @@ function publicContract(contract) {
     employerOpenid,
     employeeOpenid,
     pendingSettlementRequestId,
+    envVersion,
     ...safeContract
   } = contract;
   return {

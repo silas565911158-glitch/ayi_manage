@@ -1,9 +1,10 @@
 'use strict';
 
 class CloudDatabaseRepository {
-  constructor(db, { queryPageSize = 1000, contractPageSize = 100 } = {}) {
+  constructor(db, { queryPageSize = 1000, contractPageSize = 100, envVersion = 'release' } = {}) {
     this.db = db;
     this.storageType = 'cloud';
+    this.envVersion = envVersion;
     this.queryPageSize = queryPageSize;
     this.contractPageSize = contractPageSize;
   }
@@ -32,10 +33,8 @@ class CloudDatabaseRepository {
   }
 
   async findActiveContractByParticipant(openid) {
-    return (
-      (await this.first('contracts', { status: 'active', employerOpenid: openid })) ||
-      (await this.first('contracts', { status: 'active', employeeOpenid: openid }))
-    );
+    const contracts = await this.listContractsForParticipant(openid);
+    return contracts.find((contract) => contract.status === 'active') || null;
   }
 
   async listContractsForParticipant(openid) {
@@ -44,7 +43,9 @@ class CloudDatabaseRepository {
       this.listDocuments('contracts', { employeeOpenid: openid }, null, 'asc', this.contractPageSize)
     ]);
     const unique = new Map();
-    [...asEmployer, ...asEmployee].forEach((contract) => unique.set(contract._id, contract));
+    [...asEmployer, ...asEmployee]
+      .filter((contract) => this.isVisibleInCurrentEnvironment(contract))
+      .forEach((contract) => unique.set(contract._id, contract));
     return Array.from(unique.values()).sort((left, right) => {
       if (left.status === 'active') return -1;
       if (right.status === 'active') return 1;
@@ -53,12 +54,19 @@ class CloudDatabaseRepository {
   }
 
   async findContractByInviteCode(inviteCode) {
-    return this.first('contracts', { inviteCode, status: 'active' });
+    const contract = await this.first('contracts', { inviteCode, status: 'active' });
+    return this.isVisibleInCurrentEnvironment(contract) ? contract : null;
   }
 
   async insertContract(contract) {
     await this.collection('contracts').add({ data: contract });
     return contract;
+  }
+
+  isVisibleInCurrentEnvironment(contract) {
+    if (!contract) return false;
+    if (this.envVersion !== 'release') return true;
+    return !contract.envVersion || contract.envVersion === 'release';
   }
 
   async updateContract(contractId, patch) {
