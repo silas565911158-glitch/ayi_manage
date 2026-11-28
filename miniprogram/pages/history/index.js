@@ -24,7 +24,16 @@ Page({
     if (this.getTabBar) {
       this.getTabBar().setData({ selected: 1 });
     }
-    this.setData({ loading: true, expandedContractId: '' });
+    if (this.ignoreNextShow) {
+      this.ignoreNextShow = false;
+      return;
+    }
+    this.refreshHistory();
+  },
+
+  refreshHistory() {
+    const silent = Boolean(this.historyLoaded);
+    if (!silent) this.setData({ loading: true });
     api.call('listHistory').then((result) => {
       if (!result.ok) {
         if (result.code === 'USER_NOT_FOUND') {
@@ -33,6 +42,7 @@ Page({
         }
         throw new Error(result.message);
       }
+      this.historyLoaded = true;
       this.presentHistory(result.data);
     }).catch((error) => {
       this.setData({
@@ -56,7 +66,10 @@ Page({
     if (activeGroup) historyTabs.push({ id: 'current', label: '当前' });
     years.forEach((year) => historyTabs.push({ id: year.id, label: year.label }));
 
-    const selectedTabId = activeGroup ? 'current' : historyTabs[0] ? historyTabs[0].id : '';
+    const fallbackTabId = activeGroup ? 'current' : historyTabs[0] ? historyTabs[0].id : '';
+    const selectedTabId = historyTabs.some((tab) => tab.id === this.data.selectedTabId)
+      ? this.data.selectedTabId
+      : fallbackTabId;
     this.setData({
       loading: false,
       role: history.user ? history.user.role : this.data.role,
@@ -136,7 +149,14 @@ Page({
   previewProof(event) {
     const current = event.currentTarget.dataset.url;
     const urls = this.findSettlementProofs(event.currentTarget.dataset.settlementId);
-    wx.previewImage({ current, urls });
+    this.ignoreNextShow = true;
+    wx.previewImage({
+      current,
+      urls,
+      fail: () => {
+        this.ignoreNextShow = false;
+      }
+    });
   },
 
   findSettlementProofs(settlementId) {

@@ -277,6 +277,10 @@ describe('project structure', () => {
     expect(historyWxml).toContain('bindtap="toggleContractInfo"');
     expect(historyWxml).toContain('data-settlement-id');
     expect(historyJs).toContain('findSettlementProofs');
+    expect(historyJs).toContain('ignoreNextShow');
+    expect(historyJs).toContain('this.refreshHistory()');
+    expect(historyJs).toContain('const silent = Boolean(this.historyLoaded)');
+    expect(historyJs).toContain('historyTabs.some((tab) => tab.id === this.data.selectedTabId)');
     expect(historyWxss).toContain('height: 88rpx');
     expect(historyWxss).toContain('.history-tabs');
     expect(historyWxss).toContain('.history-tab.active');

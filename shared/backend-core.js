@@ -15,7 +15,7 @@ const { BusinessError } = require('./errors');
 
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 const CHALLENGE_TTL_MS = 2 * 60 * 1000;
-const BACKEND_VERSION = '1.1.9';
+const BACKEND_VERSION = '1.1.10';
 
 async function handleAction({ action, payload = {}, openid, now = new Date(), repository }) {
   if (!openid) throw new BusinessError('UNAUTHENTICATED', '缺少用户身份');
@@ -883,15 +883,14 @@ async function listHistory({ openid, repository }) {
       settlements: []
     };
   }
-  const contractSummaries = [];
-  for (const item of contracts) {
+  const contractSummaries = await Promise.all(contracts.map(async (item) => {
     const settlements = await repository.listSettlements(item._id);
-    contractSummaries.push({
+    return {
       contract: publicContract(item),
       summary: summarizeSettlements(settlements),
       settlements: settlements.map(publicSettlement)
-    });
-  }
+    };
+  }));
   const historicalContractSummaries = contractSummaries.filter((item) => item.contract.status === 'ended');
   const yearsByName = new Map();
   historicalContractSummaries.forEach((item) => {
